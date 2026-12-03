@@ -32,6 +32,12 @@ public class CollectibleSpawner : MonoBehaviour
         Instantiate(prefabColetavel, posicaoSpawn, Quaternion.identity);
     }
 
+    public void ReiniciarSpawner()
+    {
+        timer = 0f;
+        podeGerarColetaveis = true;
+    }
+
     public void PararGeracaoColetaveis()
     {
         podeGerarColetaveis = false;

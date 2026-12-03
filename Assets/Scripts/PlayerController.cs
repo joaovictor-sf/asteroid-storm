@@ -28,9 +28,16 @@ public class PlayerController : MonoBehaviour
     public float posYInicial = -3.5f;  // Posição onde a nave para para jogar
     public float velocidadeEntrada = 4f;
 
+    private Sprite spriteNormal;
+
     void Start()
     {
         rb = GetComponent<Rigidbody2D>();
+
+        if (renderizadorNave != null)
+        {
+            spriteNormal = renderizadorNave.sprite;
+        }
 
         // Já deixa a nave escondida lá embaixo antes de apertar Jogar
         transform.position = new Vector3(0f, posYForaDaTela, 0f);
@@ -94,6 +101,7 @@ public class PlayerController : MonoBehaviour
         transform.position = new Vector3(0f, posYInicial, 0f);
 
         // Libera o jogo e os controles!
+        podeMover = true;
         GameManager.Instance.jogoAtivo = true;
     }
 
@@ -101,7 +109,11 @@ public class PlayerController : MonoBehaviour
     {
         if (renderizadorNave == null) return;
 
-        if (vidasRestantes == 2)
+        if (vidasRestantes >= 3)
+        {
+            if (spriteNormal != null) renderizadorNave.sprite = spriteNormal;
+        }
+        else if (vidasRestantes == 2)
         {
             renderizadorNave.sprite = spriteDano1;
         }
@@ -109,7 +121,7 @@ public class PlayerController : MonoBehaviour
         {
             renderizadorNave.sprite = spriteDano2;
         }
-        else if (vidasRestantes <= 0)
+        else
         {
             renderizadorNave.sprite = spriteDano;
         }

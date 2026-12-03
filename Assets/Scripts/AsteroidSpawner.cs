@@ -17,6 +17,33 @@ public class AsteroidSpawner : MonoBehaviour
     private float timer;
     private bool alternarFrequencia = false;
 
+    private float intervaloInicial;
+    private float velMinInicial;
+    private float velMaxInicial;
+    private float tamMinInicial;
+    private float tamMaxInicial;
+
+    void Awake()
+    {
+        intervaloInicial = intervaloSpawn;
+        velMinInicial = velocidadeMinimaGlobal;
+        velMaxInicial = velocidadeMaximaGlobal;
+        tamMinInicial = tamanhoMinimoGlobal;
+        tamMaxInicial = tamanhoMaximoGlobal;
+    }
+
+    public void ReiniciarSpawner()
+    {
+        intervaloSpawn = intervaloInicial;
+        velocidadeMinimaGlobal = velMinInicial;
+        velocidadeMaximaGlobal = velMaxInicial;
+        tamanhoMinimoGlobal = tamMinInicial;
+        tamanhoMaximoGlobal = tamMaxInicial;
+        alternarFrequencia = false;
+        timer = 0f;
+        podeGerarAsteroides = true;
+    }
+
     void Update()
     {
         if (!podeGerarAsteroides) return;

@@ -11,7 +11,8 @@ public class GameManager : MonoBehaviour
     [Header("Variáveis de Jogo")]
     public int pontos = 0;
     public int vidas = 3;
-    public bool jogoAtivo = true;
+    public int vidasIniciais = 3;
+    public bool jogoAtivo = false;
 
     [Header("Configurações de Dificuldade")]
     public int pontosParaAumentarDificuldade = 50;
@@ -25,15 +26,19 @@ public class GameManager : MonoBehaviour
     [Header("Menus e UI")]
     public GameObject painelMainMenu;
     public GameObject hudGameplay;
-    public PlayerController player; // Arraste o objeto da Nave aqui no Inspector
-    
+    public PlayerController player;
+
     [Header("Pause")]
     public GameObject painelPause;
     public bool jogoPausado = false;
 
+    [Header("Recorde / High Score")]
+    public int melhorScore = 0;
+    public TextMeshProUGUI textoMelhorScore;
+    private const string CHAVE_MELHOR_SCORE = "MelhorScore";
+
     void Awake()
     {
-        
         if (Instance == null)
         {
             Instance = this;
@@ -46,33 +51,30 @@ public class GameManager : MonoBehaviour
 
     void Start()
     {
-        // Garante que o jogo comece no estado de Menu
         jogoAtivo = false;
+        jogoPausado = false;
+        Time.timeScale = 1f;
 
         if (painelMainMenu != null) painelMainMenu.SetActive(true);
         if (hudGameplay != null) hudGameplay.SetActive(false);
+        if (painelPause != null) painelPause.SetActive(false);
+        if (painelGameOver != null) painelGameOver.SetActive(false);
 
-        // O AsteroidSpawner continua ativo para os meteoros caírem no fundo!
-        
-        AtualizarUI();  
-        if (painelGameOver != null)
-        {
-            painelGameOver.SetActive(false);
-        }
+        melhorScore = PlayerPrefs.GetInt(CHAVE_MELHOR_SCORE, 0);
+        AtualizarUI();
+
+        ResetarValoresPartida();
     }
 
     void Update()
     {
-        
-        if (Keyboard.current.escapeKey.wasPressedThisFrame)
+        if (Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
         {
-            // Se a partida está rolando (ou pausada), ESC alterna o pause
             if (jogoAtivo)
             {
                 AlternarPause();
             }
-            // Se estiver no Main Menu (jogoAtivo == false e não pausado), ESC fecha o jogo
-            else if (!jogoPausado)
+            else if (!jogoPausado && (painelGameOver == null || !painelGameOver.activeSelf))
             {
                 SairDoJogo();
             }
@@ -105,46 +107,40 @@ public class GameManager : MonoBehaviour
         if (painelPause != null) painelPause.SetActive(false);
     }
 
-    // 2. Botão MAIN MENU
     public void VoltarParaMainMenu()
     {
-        // Sempre restaura o tempo antes de qualquer mudança de estado
         Time.timeScale = 1f;
         jogoPausado = false;
         jogoAtivo = false;
 
-        // Esconde o pause e o HUD de gameplay, e reabre o Main Menu
+        StopAllCoroutines();
+
         if (painelPause != null) painelPause.SetActive(false);
         if (hudGameplay != null) hudGameplay.SetActive(false);
+        if (painelGameOver != null) painelGameOver.SetActive(false);
         if (painelMainMenu != null) painelMainMenu.SetActive(true);
 
-        // Reseta pontuação e vidas para não vazar para a próxima partida
-        pontos = 0;
-        vidas = 3;
-        // Atualize seus textos de UI aqui, se aplicável
-
-        // Limpa asteroides ativos da tela (ajuste o nome da tag/componente conforme o seu projeto)
+        ResetarValoresPartida();
         LimparAsteroidesDaCena();
 
-        // Reposiciona a nave fora da tela (posição inicial do menu)
         if (player != null)
         {
             player.StopAllCoroutines();
             player.transform.position = new Vector3(0f, player.posYForaDaTela, 0f);
+            player.AtualizarAparenciaNave(vidas);
         }
+
+        RetomarSpawners();
     }
 
-    // 3. Botão EXIT
     public void SairPeloPause()
     {
-        // Garante timeScale normal antes de encerrar
         Time.timeScale = 1f;
         SairDoJogo();
     }
 
     private void LimparAsteroidesDaCena()
     {
-        // Exemplo usando Tag "Asteroid" — se usar um script próprio (ex: Asteroid), prefira FindObjectsByType<Asteroid>()
         GameObject[] asteroides = GameObject.FindGameObjectsWithTag("Enemy");
         foreach (GameObject asteroide in asteroides)
         {
@@ -156,30 +152,61 @@ public class GameManager : MonoBehaviour
     {
         Debug.Log("Saindo do jogo...");
 
-        #if UNITY_EDITOR
+#if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
-        #else
+#else
         Application.Quit();
-        #endif
+#endif
     }
 
-    // Conecte esta função no botão "Jogar" (OnClick)
     public void IniciarJogo()
     {
+        Time.timeScale = 1f;
+        jogoPausado = false;
+        jogoAtivo = false; // Só vira true quando a nave termina de entrar
+
+        StopAllCoroutines();
+
         if (painelMainMenu != null) painelMainMenu.SetActive(false);
+        if (painelGameOver != null) painelGameOver.SetActive(false);
+        if (painelPause != null) painelPause.SetActive(false);
         if (hudGameplay != null) hudGameplay.SetActive(true);
 
-        // Reseta pontos e vidas (caso seja uma nova partida)
-        pontos = 0;
-        vidas = 3;
-        // Chame aqui sua função que atualiza os textos de UI, se tiver uma
+        ResetarValoresPartida();
+        LimparAsteroidesDaCena();
+        RetomarSpawners();
 
-        // Chama a animação de entrada da nave pela parte de baixo
         if (player != null)
         {
+            player.StopAllCoroutines();
+            player.AtualizarAparenciaNave(vidas);
             StartCoroutine(player.EntrarEmCena());
         }
     }
+
+    private void ResetarValoresPartida()
+    {
+        pontos = 0;
+        vidas = vidasIniciais;
+        proximoNivelDificuldade = pontosParaAumentarDificuldade;
+        AtualizarUI();
+    }
+
+    private void RetomarSpawners()
+    {
+        AsteroidSpawner spawner = FindAnyObjectByType<AsteroidSpawner>();
+        if (spawner != null)
+        {
+            spawner.ReiniciarSpawner();
+        }
+
+        CollectibleSpawner collectibleSpawner = FindAnyObjectByType<CollectibleSpawner>();
+        if (collectibleSpawner != null)
+        {
+            collectibleSpawner.ReiniciarSpawner();
+        }
+    }
+
     public void AdicionarPontos(int quantidade)
     {
         if (!jogoAtivo) return;
@@ -190,21 +217,19 @@ public class GameManager : MonoBehaviour
         if (pontos >= proximoNivelDificuldade)
         {
             AumentarDificuldade();
-            proximoNivelDificuldade += pontosParaAumentarDificuldade; 
+            proximoNivelDificuldade += pontosParaAumentarDificuldade;
         }
     }
 
     void AumentarDificuldade()
     {
-      
         AsteroidSpawner spawner = FindAnyObjectByType<AsteroidSpawner>();
         if (spawner != null)
         {
-            spawner.AumentarVelocidadeAsteroides(1.1f); // Aumenta a velocidade em 10%
+            spawner.AumentarVelocidadeAsteroides(1.1f);
         }
     }
 
-    
     public void PerderVida()
     {
         if (!jogoAtivo) return;
@@ -212,8 +237,6 @@ public class GameManager : MonoBehaviour
         vidas--;
         AtualizarUI();
 
-        
-        PlayerController player = FindAnyObjectByType<PlayerController>();
         if (player != null)
         {
             player.AtualizarAparenciaNave(vidas);
@@ -225,7 +248,6 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    
     void AtualizarUI()
     {
         if (textoPontos != null)
@@ -236,14 +258,16 @@ public class GameManager : MonoBehaviour
         {
             textoVidas.text = "Vidas: " + vidas;
         }
+        if (textoMelhorScore != null)
+        {
+            textoMelhorScore.text = "Melhor Score: " + melhorScore;
+        }
     }
 
     void GameOver()
     {
         jogoAtivo = false;
 
-        
-        PlayerController player = FindAnyObjectByType<PlayerController>();
         if (player != null)
         {
             player.PararMovimento();
@@ -261,14 +285,18 @@ public class GameManager : MonoBehaviour
             collectibleSpawner.PararGeracaoColetaveis();
         }
 
-        
         StartCoroutine(LimparAsteroidesGradualmente());
+
+        if (pontos > melhorScore)
+        {
+            melhorScore = pontos;
+            PlayerPrefs.SetInt(CHAVE_MELHOR_SCORE, melhorScore);
+            PlayerPrefs.Save();
+        }
     }
 
-    
     IEnumerator LimparAsteroidesGradualmente()
-    { 
-        
+    {
         GameObject[] todosAsteroidesObj = GameObject.FindGameObjectsWithTag("Enemy");
 
         yield return new WaitForSeconds(0.2f);
@@ -303,6 +331,8 @@ public class GameManager : MonoBehaviour
 
     public void ReiniciarJogo()
     {
-        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        //Time.timeScale = 1f;
+        //SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+        IniciarJogo();
     }
 }
