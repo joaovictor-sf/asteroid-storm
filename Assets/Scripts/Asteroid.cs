@@ -50,6 +50,11 @@ public class Asteroid : MonoBehaviour
     {
         estaMovendo = false;
 
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.TocarExplosaoAsteroide();
+        }
+
         Animator anim = GetComponent<Animator>();
         if (anim != null)
         {

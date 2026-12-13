@@ -37,6 +37,10 @@ public class GameManager : MonoBehaviour
     public TextMeshProUGUI textoMelhorScore;
     private const string CHAVE_MELHOR_SCORE = "MelhorScore";
 
+    [Header("Atraso de UI")]
+    public float atrasoBotao = 1f;
+    private bool executandoAcaoBotao = false;
+
     void Awake()
     {
         if (Instance == null)
@@ -51,6 +55,11 @@ public class GameManager : MonoBehaviour
 
     void Start()
     {
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.TocarMusicaMainMenu();
+        }
+
         jogoAtivo = false;
         jogoPausado = false;
         Time.timeScale = 1f;
@@ -130,6 +139,11 @@ public class GameManager : MonoBehaviour
             player.AtualizarAparenciaNave(vidas);
         }
 
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.TocarMusicaMainMenu();
+        }
+
         RetomarSpawners();
     }
 
@@ -152,11 +166,11 @@ public class GameManager : MonoBehaviour
     {
         Debug.Log("Saindo do jogo...");
 
-#if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
-#else
-        Application.Quit();
-#endif
+        #if UNITY_EDITOR
+                UnityEditor.EditorApplication.isPlaying = false;
+        #else
+                Application.Quit();
+        #endif
     }
 
     public void IniciarJogo()
@@ -164,6 +178,11 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 1f;
         jogoPausado = false;
         jogoAtivo = false; // Só vira true quando a nave termina de entrar
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.TocarMusicaGameplay();
+        }
 
         StopAllCoroutines();
 
@@ -233,6 +252,11 @@ public class GameManager : MonoBehaviour
     public void PerderVida()
     {
         if (!jogoAtivo) return;
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.TocarColisaoAsteroide();
+        }
 
         vidas--;
         AtualizarUI();
@@ -334,5 +358,46 @@ public class GameManager : MonoBehaviour
         //Time.timeScale = 1f;
         //SceneManager.LoadScene(SceneManager.GetActiveScene().name);
         IniciarJogo();
+    }
+
+    public void IniciarJogoComAtraso()
+    {
+        StartCoroutine(ExecutarAcaoComAtraso(() => IniciarJogo()));
+    }
+
+    public void ReiniciarJogoComAtraso()
+    {
+        StartCoroutine(ExecutarAcaoComAtraso(() => ReiniciarJogo()));
+    }
+
+    public void ResumirJogoComAtraso()
+    {
+        StartCoroutine(ExecutarAcaoComAtraso(() => ResumirJogo()));
+    }
+
+    public void VoltarParaMainMenuComAtraso()
+    {
+        StartCoroutine(ExecutarAcaoComAtraso(() => VoltarParaMainMenu()));
+    }
+
+    public void SairDoJogoComAtraso()
+    {
+        StartCoroutine(ExecutarAcaoComAtraso(() => SairDoJogo()));
+    }
+
+    public void SairPeloPauseComAtraso()
+    {
+        StartCoroutine(ExecutarAcaoComAtraso(() => SairPeloPause()));
+    }
+
+    private IEnumerator ExecutarAcaoComAtraso(System.Action acao)
+    {
+        if (executandoAcaoBotao) yield break;
+        executandoAcaoBotao = true;
+
+        yield return new WaitForSecondsRealtime(atrasoBotao);
+
+        executandoAcaoBotao = false;
+        acao?.Invoke();
     }
 }

@@ -47,6 +47,11 @@ public class Collectible : MonoBehaviour
                 }
             }
 
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.TocarColetavel();
+            }
+
             // Destrói o coletável após ser pego
             Destroy(gameObject);
         }
